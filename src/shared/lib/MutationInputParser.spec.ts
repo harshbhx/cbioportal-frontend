@@ -3,6 +3,7 @@ import {
     buildIndexMap,
     getClinicalData,
     getGeneList,
+    mutationInputToMutation,
     parseInput,
 } from './MutationInputParser';
 
@@ -475,5 +476,31 @@ describe('MutationInputParser', () => {
         assert.equal(clinicalData[7].clinicalAttributeId, 'CANCER_TYPE');
         assert.equal(clinicalData[7].value, 'CancerType4');
         assert.equal(clinicalData[7].sampleId, 'Unknown');
+    });
+
+    it('keeps zero read counts when converting parsed input to mutations', () => {
+        const mutations = mutationInputToMutation(
+            parseInput(
+                'Hugo_Symbol\tProtein_Change\tTumor_Alt_Count\tTumor_Ref_Count\tNormal_Alt_Count\tNormal_Ref_Count\n' +
+                    'BRAF\tV600E\t12\t0\t0\t30\n' +
+                    'TP53\tR175H\tNA\t8\t\t25'
+            )
+        )!;
+
+        assert.strictEqual(mutations[0].tumorAltCount, 12);
+        assert.strictEqual(mutations[0].tumorRefCount, 0);
+        assert.strictEqual(mutations[0].normalAltCount, 0);
+        assert.strictEqual(mutations[0].normalRefCount, 30);
+
+        assert.isUndefined(
+            mutations[1].tumorAltCount,
+            'a non-numeric count should be left out'
+        );
+        assert.strictEqual(mutations[1].tumorRefCount, 8);
+        assert.isUndefined(
+            mutations[1].normalAltCount,
+            'an empty count should be left out'
+        );
+        assert.strictEqual(mutations[1].normalRefCount, 25);
     });
 });

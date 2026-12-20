@@ -288,10 +288,11 @@ function parseField(
     mutationInput: Partial<MutationInput>,
     key: keyof MutationInput
 ) {
-    let value = mutationInput[key];
+    const value = mutationInput[key];
 
     if (value && NUMERICAL_TO_HEADER[key]) {
-        value = parseInt(value.toString(), 10);
+        const numericValue = parseInt(value.toString(), 10);
+        return isNaN(numericValue) ? undefined : numericValue;
     }
 
     return value || undefined;
