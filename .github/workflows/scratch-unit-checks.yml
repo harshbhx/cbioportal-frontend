@@ -1,0 +1,54 @@
+name: scratch-unit-checks
+# Fork-only scratch workflow. Mirrors the CircleCI unit_tests_main, typecheck,
+# prettier and spec hygiene jobs for one branch. Never part of an upstream PR.
+on:
+  push:
+    branches: ['ci/**']
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run buildModules
+      - name: Unit test (touched spec)
+        env:
+          GREP: src/shared/lib/MutationInputParser.spec.ts
+        run: pnpm run testMain
+      - name: Typecheck
+        if: always()
+        run: pnpm run typecheck
+      - name: Prettier (touched files)
+        if: always()
+        run: pnpm exec prettier --check src/shared/lib/MutationInputParser.ts src/shared/lib/MutationInputParser.spec.ts
+      - name: Forgotten .only
+        if: always()
+        run: "! grep '\\.only' $(find ./src -type f -name '*spec*') | grep -v 'doTest.only = function' | grep -v expectedParsedResult"
+      - name: Incorrect import statements
+        if: always()
+        run: pnpm run checkIncorrectImportStatements
+
+  full-unit-main:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+      DISABLE_SOURCEMAP: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run buildModules
+      - name: Full unit suite (testMain)
+        run: pnpm run testMain
